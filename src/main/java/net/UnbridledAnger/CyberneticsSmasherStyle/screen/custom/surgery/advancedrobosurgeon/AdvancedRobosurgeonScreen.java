@@ -12,11 +12,9 @@ import com.perigrine3.createcybernetics.common.capabilities.ModAttachments;
 import com.perigrine3.createcybernetics.common.capabilities.PlayerCyberwareData;
 import com.perigrine3.createcybernetics.common.humanity.DataIntegrityHandler;
 import com.perigrine3.createcybernetics.common.humanity.HumanityAttributeModifiers;
-import com.perigrine3.createcybernetics.common.surgery.RobosurgeonSlotMap;
-import com.perigrine3.createcybernetics.effect.ModEffects;
 import com.perigrine3.createcybernetics.item.ModItems;
 import com.perigrine3.createcybernetics.item.cyberware.brain.CerebralProcessingUnitItem;
-import com.perigrine3.createcybernetics.util.ModTags;
+import net.UnbridledAnger.CyberneticsSmasherStyle.SmasherStyle;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -37,6 +35,8 @@ import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.Tooltip;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
@@ -67,6 +67,10 @@ public class AdvancedRobosurgeonScreen extends AbstractContainerScreen<AdvancedR
     private static final int ENERGY_BAR_X = 24;
     private static final int ENERGY_BAR_Y = 30;
 
+    private final List<Button> bodyPartTabs = new ArrayList<>();
+    private Button previousPageButton;
+    private Button nextPageButton;
+
     private final ItemStack renderSkin = new ItemStack(ModItems.BODYPART_SKIN.get());
     private final ItemStack renderMuscle = new ItemStack(ModItems.BODYPART_MUSCLE.get());
     private final ItemStack renderBone = new ItemStack(Items.BONE);
@@ -76,8 +80,8 @@ public class AdvancedRobosurgeonScreen extends AbstractContainerScreen<AdvancedR
     // Resources
     // -----------------------
     private static final ResourceLocation GUI_TEXTURE =
-            ResourceLocation.fromNamespaceAndPath(CreateCybernetics.MODID,
-                    "textures/gui/robosurgeon/robosurgeon_gui.png");
+            ResourceLocation.fromNamespaceAndPath(SmasherStyle.MODID,
+                    "textures/gui/advancedrobosurgeon/advancedrobosurgeon_gui.png");
     private static final ResourceLocation MARKER_ICON =
             ResourceLocation.fromNamespaceAndPath(CreateCybernetics.MODID,
                     "textures/gui/robosurgeon/robosurgeon_interface_marker.png");
@@ -149,7 +153,7 @@ public class AdvancedRobosurgeonScreen extends AbstractContainerScreen<AdvancedR
 
     public AdvancedRobosurgeonScreen(AdvancedRobosurgeonMenu menu, Inventory playerInventory, Component title) {
         super(menu, playerInventory, title);
-        this.imageWidth = 176;
+        this.imageWidth = 230;
         this.imageHeight = 222;
     }
 
@@ -160,14 +164,7 @@ public class AdvancedRobosurgeonScreen extends AbstractContainerScreen<AdvancedR
     protected void init() {
         super.init();
 
-        this.topPos -= 10;
-        modelViewer.triggerZoomReset();
-        modelViewer.setAutoRotateEnabled(true);
-        markerManager.setEnabled(true);
-
-        registerMarkers();
-        registerSlotBackgrounds();
-        registerSlotViews();
+        registerBodyPartButtons();
     }
 
     private void registerMarkers() {
@@ -257,32 +254,67 @@ public class AdvancedRobosurgeonScreen extends AbstractContainerScreen<AdvancedR
     // -----------------------
     @Override
     protected void renderLabels(GuiGraphics guiGraphics, int mouseX, int mouseY) {
-        float scale = 0.75f;
-        int titleWidth = this.font.width(animatedTitle);
-        int scaledX = (int) ((this.imageWidth - (titleWidth * scale)) / 2);
+        guiGraphics.drawString(
+                this.font,
+                this.title,
+                8,
+                6,
+                0xFFE7E7E7,
+                false
+        );
 
-        guiGraphics.pose().pushPose();
-        guiGraphics.pose().scale(scale, scale, 1f);
-        guiGraphics.drawString(this.font, animatedTitle, (int) (scaledX / scale), (int) (6 / scale), 65318, false);
-        guiGraphics.pose().popPose();
-
-        float invScale = 0.85f;
-        int labelY = this.imageHeight - 94 + 4;
-
-        guiGraphics.pose().pushPose();
-        guiGraphics.pose().scale(invScale, invScale, 1f);
-        guiGraphics.drawString(this.font, playerInventoryTitle, (int) (8 / invScale), (int) (labelY / invScale), 4210752, false);
-        guiGraphics.pose().popPose();
+        guiGraphics.drawString(
+                this.font,
+                playerInventoryTitle,
+                8,
+                this.imageHeight - 94 + 4,
+                0xFF404040,
+                false
+        );
     }
 
     // -----------------------
     // Background Rendering
     // -----------------------
     @Override
-    protected void renderBg(GuiGraphics guiGraphics, float p, int mouseX, int mouseY) {
+    protected void renderBg(
+            GuiGraphics guiGraphics,
+            float partialTick,
+            int mouseX,
+            int mouseY
+    ) {
         RenderSystem.setShader(GameRenderer::getPositionTexShader);
         RenderSystem.setShaderTexture(0, GUI_TEXTURE);
-        guiGraphics.blit(GUI_TEXTURE, leftPos, topPos, 0, 0, imageWidth, imageHeight, 176, 222);
+
+        // Original GUI background
+        guiGraphics.blit(
+                GUI_TEXTURE,
+                leftPos,
+                topPos,
+                0,
+                0,
+                176,
+                222,
+                176,
+                222
+        );
+
+        // New body-part tab panel
+        guiGraphics.fill(
+                leftPos + 176,
+                topPos,
+                leftPos + 230,
+                topPos + 222,
+                0xFF25252B
+        );
+
+        guiGraphics.fill(
+                leftPos + 176,
+                topPos,
+                leftPos + 178,
+                topPos + 222,
+                0xFF55555F
+        );
 
         updateDiagnostics();
         drawHumanityBar(guiGraphics);
@@ -292,27 +324,49 @@ public class AdvancedRobosurgeonScreen extends AbstractContainerScreen<AdvancedR
         RenderSystem.defaultBlendFunc();
 
         for (Slot slot : menu.slots) {
-            if (!(slot instanceof AdvancedRobosurgeonSlotItemHandler rsSlot)) continue;
-            if (!isSlotVisible(rsSlot)) continue;
+            if (!(slot instanceof AdvancedRobosurgeonSlotItemHandler rsSlot)) {
+                continue;
+            }
+
+            if (!isSlotVisible(rsSlot)) {
+                continue;
+            }
 
             int handlerIndex = rsSlot.getSlotIndex();
 
             int x = leftPos + rsSlot.x - 1;
             int y = topPos + rsSlot.y - 1;
 
-            guiGraphics.blit(SLOT_ICON, x, y, 0, 0, 18, 18, 18, 18);
+            guiGraphics.blit(
+                    SLOT_ICON,
+                    x,
+                    y,
+                    0,
+                    0,
+                    18,
+                    18,
+                    18,
+                    18
+            );
 
             if (menu.isMarkedForRemoval(handlerIndex)) {
-
                 guiGraphics.setColor(1f, 1f, 1f, 0.6f);
-                guiGraphics.blit(REMOVALSLOT_ICON, x, y, 0, 0, 18, 18, 18, 18);
-                guiGraphics.blit(REMOVESLOT_ICON, x, y, 0, 0, 18, 18, 18, 18);
+                guiGraphics.blit(
+                        REMOVALSLOT_ICON,
+                        x, y, 0, 0, 18, 18, 18, 18
+                );
+                guiGraphics.blit(
+                        REMOVESLOT_ICON,
+                        x, y, 0, 0, 18, 18, 18, 18
+                );
                 guiGraphics.setColor(1f, 1f, 1f, 1f);
 
             } else if (menu.isStaged(handlerIndex)) {
-
                 guiGraphics.setColor(1f, 1f, 1f, 0.6f);
-                guiGraphics.blit(STAGEDINSTALLSLOT_ICON, x, y, 0, 0, 18, 18, 18, 18);
+                guiGraphics.blit(
+                        STAGEDINSTALLSLOT_ICON,
+                        x, y, 0, 0, 18, 18, 18, 18
+                );
                 guiGraphics.setColor(1f, 1f, 1f, 1f);
             }
         }
@@ -409,8 +463,15 @@ public class AdvancedRobosurgeonScreen extends AbstractContainerScreen<AdvancedR
         boolean cpuStagedForInstall = false;
 
         for (int i = 0; i < CyberwareSlot.BRAIN.size; i++) {
-            int invIndex = RobosurgeonSlotMap.toInventoryIndex(CyberwareSlot.BRAIN, i);
-            if (invIndex < 0 || invIndex >= 65) continue;
+            int invIndex = AdvancedRobosurgeonSlotLayout.toInventoryIndex(
+                    CyberwareSlot.BRAIN,
+                    i
+            );
+
+            if (invIndex < 0
+                    || invIndex >= AdvancedRobosurgeonSlotLayout.TOTAL_SLOTS) {
+                continue;
+            }
 
             InstalledCyberware installed = data.get(CyberwareSlot.BRAIN, i);
             ItemStack installedStack = (installed != null && installed.getItem() != null)
@@ -459,7 +520,9 @@ public class AdvancedRobosurgeonScreen extends AbstractContainerScreen<AdvancedR
 
         int humanity = data.getHumanity(player);
 
-        ItemStack[] guiStacks = new ItemStack[65];
+        ItemStack[] guiStacks = new ItemStack[
+                AdvancedRobosurgeonSlotLayout.TOTAL_SLOTS
+                ];
         for (Slot s : menu.slots) {
             if (!(s instanceof AdvancedRobosurgeonSlotItemHandler rs)) continue;
             int idx = rs.getSlotIndex();
@@ -470,8 +533,15 @@ public class AdvancedRobosurgeonScreen extends AbstractContainerScreen<AdvancedR
         for (CyberwareSlot slotType : CyberwareSlot.values()) {
             for (int i = 0; i < slotType.size; i++) {
 
-                int invIndex = RobosurgeonSlotMap.toInventoryIndex(slotType, i);
-                if (invIndex < 0 || invIndex >= 65) continue;
+                int invIndex = AdvancedRobosurgeonSlotLayout.toInventoryIndex(
+                        slotType,
+                        i
+                );
+
+                if (invIndex < 0
+                        || invIndex >= AdvancedRobosurgeonSlotLayout.TOTAL_SLOTS) {
+                    continue;
+                }
 
                 boolean staged = menu.isStaged(invIndex);
                 boolean marked = menu.isMarkedForRemoval(invIndex);
@@ -517,13 +587,30 @@ public class AdvancedRobosurgeonScreen extends AbstractContainerScreen<AdvancedR
     private void registerSlotBackgrounds() {
         slotBackgrounds.clear();
         //BRAIN SLOTS   = 5
-        {
+
+         {
+         /**int rightTopCorner=110;
+         for(int i=0;i>CyberwareSlot.BRAIN.size;i++){
+             slotBackgrounds.add(new SlotBackground(151, (i*18)+38, ViewMode.BRAIN, SLOT_ICON));
+         }*/
+         slotBackgrounds.add(new SlotBackground(151, 128, ViewMode.BRAIN, SLOT_ICON));
+         slotBackgrounds.add(new SlotBackground(151, 110, ViewMode.BRAIN, SLOT_ICON));
+         slotBackgrounds.add(new SlotBackground(151, 92, ViewMode.BRAIN, SLOT_ICON));
+         slotBackgrounds.add(new SlotBackground(151, 74, ViewMode.BRAIN, SLOT_ICON));
+         slotBackgrounds.add(new SlotBackground(151, 56, ViewMode.BRAIN, SLOT_ICON));
+         slotBackgrounds.add(new SlotBackground(151, 38, ViewMode.BRAIN, SLOT_ICON));
+         }
+
+
+
+
+        /**{
             slotBackgrounds.add(new SlotBackground(151, 110, ViewMode.BRAIN, SLOT_ICON));
             slotBackgrounds.add(new SlotBackground(151, 92, ViewMode.BRAIN, SLOT_ICON));
             slotBackgrounds.add(new SlotBackground(151, 74, ViewMode.BRAIN, SLOT_ICON));
             slotBackgrounds.add(new SlotBackground(151, 56, ViewMode.BRAIN, SLOT_ICON));
             slotBackgrounds.add(new SlotBackground(151, 38, ViewMode.BRAIN, SLOT_ICON));
-        }
+        }*/
         //EYE SLOTS     = 5
         {
             slotBackgrounds.add(new SlotBackground(151, 110, ViewMode.EYES, SLOT_ICON));
@@ -643,12 +730,22 @@ public class AdvancedRobosurgeonScreen extends AbstractContainerScreen<AdvancedR
     }
 
     private boolean isHandlerSlotVisible(int handlerIndex) {
-        for (SlotView view : slotViews) {
-            if (view.slotIndex == handlerIndex) {
-                return matchesView(view.viewMode);
-            }
+        CyberwareSlot type =
+                AdvancedRobosurgeonSlotLayout.getSlotType(handlerIndex);
+
+        int localIndex =
+                AdvancedRobosurgeonSlotLayout.getLocalIndex(handlerIndex);
+
+        if (type == null || localIndex < 0) {
+            return false;
         }
-        return true;
+
+        int first = menu.getSelectedPage() * AdvancedRobosurgeonMenu.SLOTS_PER_PAGE;
+
+        return type == menu.getSelectedBodyPart()
+                && localIndex >= first
+                && localIndex < first + AdvancedRobosurgeonMenu.SLOTS_PER_PAGE
+                && localIndex < menu.getCapacity(type);
     }
 
     private boolean matchesView(ViewMode slotView) {
@@ -668,6 +765,7 @@ public class AdvancedRobosurgeonScreen extends AbstractContainerScreen<AdvancedR
         slotViews.add(new SlotView(2, ViewMode.BRAIN));
         slotViews.add(new SlotView(3, ViewMode.BRAIN));
         slotViews.add(new SlotView(4, ViewMode.BRAIN));
+        slotViews.add(new SlotView(65, ViewMode.BRAIN));
 
         slotViews.add(new SlotView(5, ViewMode.EYES));
         slotViews.add(new SlotView(6, ViewMode.EYES));
@@ -897,119 +995,51 @@ public class AdvancedRobosurgeonScreen extends AbstractContainerScreen<AdvancedR
     // Renderer Methods
     // -----------------------
     @Override
-    public void render(GuiGraphics gui, int mouseX, int mouseY, float partialTick) {
+    public void render(
+            GuiGraphics gui,
+            int mouseX,
+            int mouseY,
+            float partialTick
+    ) {
         updateTeSlotActivity();
 
-        int baseModelY = topPos + 105;
-
-        updateTypingAnimation();
         renderBackground(gui, mouseX, mouseY, partialTick);
         super.render(gui, mouseX, mouseY, partialTick);
 
-        if (viewMode.allowRotation) {
-            modelViewer.updateRotation(mouseX);
+        // Draw the body-part icons over the tab buttons.
+        for (CyberwareSlot slot : CyberwareSlot.values()) {
+            int x = leftPos + 185;
+            int y = topPos + 17 + slot.ordinal() * 16;
+
+            gui.renderItem(getBodyPartIcon(slot), x, y);
         }
+        renderBodyPartTabTooltip(gui, mouseX, mouseY);
 
-        int modelX = leftPos + 88 + viewMode.horizontalOffset;
-        int modelY = baseModelY + viewMode.verticalOffset;
-        boolean cropping = (viewMode != ViewMode.FULL_BODY);
-        if (cropping) {
-            applyScissor(gui);
-        }
+        // Page indicator
+        CyberwareSlot selected = menu.getSelectedBodyPart();
 
-        boolean isHeadGroup =
-                viewMode == ViewMode.HEAD ||
-                        viewMode == ViewMode.BRAIN ||
-                        viewMode == ViewMode.EYES;
-        boolean isTorsoGroup =
-                viewMode == ViewMode.TORSO ||
-                        viewMode == ViewMode.HEART ||
-                        viewMode == ViewMode.LUNGS ||
-                        viewMode == ViewMode.ORGANS;
-        boolean isLeftArm =
-                viewMode == ViewMode.LARM;
-        boolean isRightArm =
-                viewMode == ViewMode.RARM;
-        boolean isLeftLeg =
-                viewMode == ViewMode.LLEG;
-        boolean isRightLeg =
-                viewMode == ViewMode.RLEG;
-        boolean isSkin =
-                viewMode == ViewMode.SKIN;
+        int capacity = menu.getCapacity(selected);
+        int pageCount = Math.max(
+                1,
+                (capacity + AdvancedRobosurgeonMenu.SLOTS_PER_PAGE - 1)
+                        / AdvancedRobosurgeonMenu.SLOTS_PER_PAGE
+        );
 
-        if (isHeadGroup) {
-            modelFade = Math.min(modelFade + 0.06f, 1f);
-            renderHeadModeFade(gui, modelX, modelY, viewMode.baseScale, modelFade);
-        }
-        else if (isTorsoGroup) {
-            modelFade = Math.min(modelFade + 0.06f, 1f);
-            renderTorsoModeFade(gui, modelX, modelY, viewMode.baseScale, modelFade);
-        }
-        else if (isRightArm) {
-            modelFade = Math.min(modelFade + 0.06f, 1f);
-            renderRightArmModeFade(gui, modelX, modelY, viewMode.baseScale, modelFade);
-        }
-        else if (isLeftArm) {
-            modelFade = Math.min(modelFade + 0.06f, 1f);
-            renderLeftArmModeFade(gui, modelX, modelY, viewMode.baseScale, modelFade);
-        }
-        else if (isLeftLeg) {
-            modelFade = Math.min(modelFade + 0.06f, 1f);
-            renderLeftLegModeFade(gui, modelX, modelY, viewMode.baseScale, modelFade);
-        }
-        else if (isRightLeg) {
-            modelFade = Math.min(modelFade + 0.06f, 1f);
-            renderRightLegModeFade(gui, modelX, modelY, viewMode.baseScale, modelFade);
-        }
-        else if (isSkin) {
-            modelFade = Math.min(modelFade + 0.06f, 1f);
-            renderSkinModeFade(gui, modelX, modelY, viewMode.baseScale, modelFade);
-        }
-        else {
-            modelFade = Math.max(modelFade - 0.06f, 0f);
-            modelViewer.render(gui, modelX, modelY, viewMode.baseScale, minecraft.player, viewMode);
-        }
+        String pageText =
+                (menu.getSelectedPage() + 1) + " / " + pageCount;
 
-        if (cropping) {
-            gui.disableScissor();
-        }
+        gui.drawCenteredString(
+                this.font,
+                pageText,
+                leftPos + 104,
+                topPos + 128,
+                0xFFE7E7E7
+        );
 
-        if (viewMode != ViewMode.FULL_BODY) {
-
-            gui.pose().pushPose();
-            gui.pose().translate(0, 0, 300);
-
-            RenderSystem.enableBlend();
-            RenderSystem.defaultBlendFunc();
-
-            int bx = leftPos + backX;
-            int by = topPos + backY;
-
-            boolean hoveringBack =
-                    mouseX >= bx && mouseX <= bx + backW &&
-                            mouseY >= by && mouseY <= by + backH;
-
-            float alpha = hoveringBack ? 1f : 0.35f;
-            gui.setColor(1f, 1f, 1f, alpha);
-
-            gui.blit(BACK_ICON, bx, by, 0, 0, backW, backH, backW, backH);
-
-            gui.setColor(1f, 1f, 1f, 1f);
-            RenderSystem.disableBlend();
-            gui.pose().popPose();
-        }
-
-        markerManager.render(gui, modelX, modelY, mouseX, mouseY,
-                viewMode, modelViewer.getRotationPhase(), this.font);
-
-        renderRotationToggleLabel(gui);
-        renderRotationToggle(gui, mouseX, mouseY);
-
-        renderMarkerToggleLabel(gui);
-        renderMarkerToggle(gui, mouseX, mouseY);
+        previousPageButton.active = menu.getSelectedPage() > 0;
+        nextPageButton.active = menu.getSelectedPage() < pageCount - 1;
 
         renderSurgeryWarning(gui, mouseX, mouseY);
-        this.renderTooltip(gui, mouseX, mouseY);
     }
 
     private boolean hasInstalledCyberware(Item item, CyberwareSlot... slots) {
@@ -1273,47 +1303,8 @@ public class AdvancedRobosurgeonScreen extends AbstractContainerScreen<AdvancedR
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
-
-        if (button == 0 && clickRotationToggle(mouseX, mouseY)) return true;
-        if (button == 0 && clickMarkerToggle(mouseX, mouseY)) return true;
-
-        if (button == 0 && viewMode != ViewMode.FULL_BODY) {
-            int bx = leftPos + backX;
-            int by = topPos + backY;
-
-            if (mouseX >= bx && mouseX <= bx + backW &&
-                    mouseY >= by && mouseY <= by + backH) {
-
-                if (minecraft.player != null) {
-                    minecraft.player.playNotifySound(SoundEvents.UI_BUTTON_CLICK.value(), SoundSource.MASTER, 1f, 1f);
-                }
-
-                viewMode = (viewMode.parent != null) ? viewMode.parent : ViewMode.FULL_BODY;
-                modelViewer.triggerZoomReset();
-                return true;
-            }
-        }
-
-        if (button == 0) {
-            modelViewer.beginDrag(mouseX);
-        }
-
-        int modelX = leftPos + 88;
-        int modelY = topPos + 105 + viewMode.verticalOffset;
-
-        AdvancedRobosurgeonScreen.ViewMode clicked =
-                markerManager.tryClick(mouseX, mouseY,
-                        modelX, modelY,
-                        modelViewer.getRotationPhase(),
-                        viewMode);
-
-        if (clicked != null) {
-            viewMode = clicked;
-            modelViewer.triggerZoomReset();
-            return true;
-        }
-
         Slot hovered = this.getSlotUnderMouse();
+
         if (hovered != null && !isSlotVisible(hovered)) {
             return false;
         }
@@ -1343,6 +1334,7 @@ public class AdvancedRobosurgeonScreen extends AbstractContainerScreen<AdvancedR
 
     @Override
     protected void renderTooltip(GuiGraphics guiGraphics, int mouseX, int mouseY) {
+        // Show the standard Cybernetics item tooltip when hovering over a body-part tab.
         if (isMouseOverEnergyBar(mouseX, mouseY)) {
             SurgeryPreviewDiagnostics.EnergyPreview energy = currentDiagnostics.energy();
             List<Component> tooltip = List.of(
@@ -1367,13 +1359,10 @@ public class AdvancedRobosurgeonScreen extends AbstractContainerScreen<AdvancedR
                 guiGraphics.renderTooltip(this.font, label, mouseX, mouseY);
                 return;
             }
+
         }
 
-        Slot hovered = this.getSlotUnderMouse();
-
-        if (hovered != null && !isSlotVisible(hovered)) {
-            hovered = null;
-        }
+        Slot hovered = getVisibleHoveredSlot(mouseX, mouseY);
 
         if (hovered != null && hovered.hasItem() && isMouseOverSlot(hovered, mouseX, mouseY)) {
             ItemStack stack = hovered.getItem();
@@ -1383,5 +1372,133 @@ public class AdvancedRobosurgeonScreen extends AbstractContainerScreen<AdvancedR
         }
 
         super.renderTooltip(guiGraphics, mouseX, mouseY);
+    }
+    private void registerBodyPartButtons() {
+        bodyPartTabs.clear();
+
+        for (CyberwareSlot slot : CyberwareSlot.values()) {
+            int tabY = topPos + 17 + slot.ordinal() * 16;
+
+            Button tab = Button.builder(
+                    Component.empty(),
+                    button -> selectBodyPart(slot, 0)
+            ).bounds(
+                    leftPos + 182,
+                    tabY,
+                    22,
+                    15
+            ).build();
+
+            addRenderableWidget(tab);
+            bodyPartTabs.add(tab);
+        }
+
+        previousPageButton = addRenderableWidget(
+                Button.builder(Component.literal("<"), button ->
+                        selectBodyPart(
+                                menu.getSelectedBodyPart(),
+                                menu.getSelectedPage() - 1
+                        )
+                ).bounds(leftPos + 119, topPos + 124, 18, 14).build()
+        );
+
+        nextPageButton = addRenderableWidget(
+                Button.builder(Component.literal(">"), button ->
+                        selectBodyPart(
+                                menu.getSelectedBodyPart(),
+                                menu.getSelectedPage() + 1
+                        )
+                ).bounds(leftPos + 141, topPos + 124, 18, 14).build()
+        );
+    }
+
+    private void selectBodyPart(CyberwareSlot slot, int page) {
+        menu.selectBodyPart(slot, page);
+
+        int buttonId =
+                slot.ordinal() * 10 + menu.getSelectedPage();
+
+        if (minecraft.gameMode != null) {
+            minecraft.gameMode.handleInventoryButtonClick(
+                    menu.containerId,
+                    buttonId
+            );
+        }
+    }
+
+    private String getBodyPartName(CyberwareSlot slot) {
+        return switch (slot) {
+            case BRAIN -> "Brain";
+            case EYES -> "Eyes";
+            case HEART -> "Heart";
+            case LUNGS -> "Lungs";
+            case ORGANS -> "Organs";
+            case RARM -> "Right Arm";
+            case LARM -> "Left Arm";
+            case RLEG -> "Right Leg";
+            case LLEG -> "Left Leg";
+            case MUSCLE -> "Muscle";
+            case BONE -> "Bone";
+            case SKIN -> "Skin";
+        };
+    }
+    private ItemStack getBodyPartIcon(CyberwareSlot slot) {
+        return switch (slot) {
+            case BRAIN -> new ItemStack(ModItems.BODYPART_BRAIN.get());
+            case EYES -> new ItemStack(ModItems.BODYPART_EYEBALLS.get());
+            case HEART -> new ItemStack(ModItems.BODYPART_HEART.get());
+            case LUNGS -> new ItemStack(ModItems.BODYPART_LUNGS.get());
+            case ORGANS -> new ItemStack(ModItems.BODYPART_INTESTINES.get());
+            case RARM, LARM -> new ItemStack(ModItems.BODYPART_RIGHTARM.get());
+            case RLEG, LLEG -> new ItemStack(ModItems.BODYPART_RIGHTLEG.get());
+            case MUSCLE -> new ItemStack(ModItems.BODYPART_MUSCLE.get());
+            case BONE -> new ItemStack(ModItems.BODYPART_SKELETON.get());
+            case SKIN -> new ItemStack(ModItems.BODYPART_SKIN.get());
+        };
+    }
+    private Slot getVisibleHoveredSlot(int mouseX, int mouseY) {
+        for (Slot slot : menu.slots) {
+
+            // Advanced Robosurgeon slots need the additional visibility checks.
+            if (slot instanceof AdvancedRobosurgeonSlotItemHandler) {
+                if (!isSlotVisible(slot) || !slot.isActive()) {
+                    continue;
+                }
+            }
+
+            if (isMouseOverSlot(slot, mouseX, mouseY)) {
+                return slot;
+            }
+        }
+
+        return null;
+    }
+    private void renderBodyPartTabTooltip(
+            GuiGraphics gui,
+            int mouseX,
+            int mouseY
+    ) {
+        for (CyberwareSlot slot : CyberwareSlot.values()) {
+            int x = leftPos + 185;
+            int y = topPos + 17 + slot.ordinal() * 16;
+
+            // Match the actual 16x16 item icon, not the larger button.
+            if (mouseX >= x && mouseX < x + 16
+                    && mouseY >= y && mouseY < y + 16) {
+
+                ItemStack icon = getBodyPartIcon(slot);
+
+                if (!icon.isEmpty()) {
+                    gui.renderTooltip(
+                            this.font,
+                            icon,
+                            mouseX,
+                            mouseY
+                    );
+                }
+
+                return;
+            }
+        }
     }
 }

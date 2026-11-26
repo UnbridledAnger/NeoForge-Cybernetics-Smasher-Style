@@ -10,7 +10,6 @@ import com.perigrine3.createcybernetics.common.capabilities.ModAttachments;
 import com.perigrine3.createcybernetics.common.capabilities.PlayerCyberwareData;
 import com.perigrine3.createcybernetics.common.energy.ConditionalBlockPower;
 import com.perigrine3.createcybernetics.common.surgery.DefaultOrgans;
-import com.perigrine3.createcybernetics.common.surgery.RobosurgeonSlotMap;
 import net.UnbridledAnger.CyberneticsSmasherStyle.screen.ModMenuTypes;
 import net.UnbridledAnger.CyberneticsSmasherStyle.block.AdvancedRobosurgeonBlock;
 import net.UnbridledAnger.CyberneticsSmasherStyle.block.entity.AdvancedRobosurgeonBlockEntity;
@@ -27,6 +26,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.inventory.SimpleContainerData;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -40,6 +40,13 @@ public class AdvancedRobosurgeonMenu extends AbstractContainerMenu {
         return TE_INVENTORY_FIRST_SLOT_INDEX;
     }
     private static final int INVENTORY_Y_OFFSET = 56;
+    private final SimpleContainerData capacityData =
+            new SimpleContainerData(CyberwareSlot.values().length);
+
+    private CyberwareSlot selectedBodyPart = CyberwareSlot.BRAIN;
+    private int selectedPage = 0;
+
+    public static final int SLOTS_PER_PAGE = 30;
 
     public AdvancedRobosurgeonMenu(int containerId, Inventory inv, FriendlyByteBuf buf) {
         super(ModMenuTypes.ADVANCED_ROBOSURGEON_MENU.get(), containerId);
@@ -57,6 +64,7 @@ public class AdvancedRobosurgeonMenu extends AbstractContainerMenu {
 
         addPlayerInventory(inv);
         addPlayerHotbar(inv);
+        addCapacityData();
         addAdvancedRobosurgeonSlots();
         populateFromPlayer(inv.player);
     }
@@ -69,6 +77,7 @@ public class AdvancedRobosurgeonMenu extends AbstractContainerMenu {
 
         addPlayerInventory(inv);
         addPlayerHotbar(inv);
+        addCapacityData();
         addAdvancedRobosurgeonSlots();
         populateFromPlayer(inv.player);
     }
@@ -123,36 +132,121 @@ public class AdvancedRobosurgeonMenu extends AbstractContainerMenu {
             toggleMarkedForRemoval(invIndex);
         }
     }
+    private void addCapacityData() {
+        if (!level.isClientSide) {
+            for (CyberwareSlot slot : CyberwareSlot.values()) {
+                capacityData.set(
+                        slot.ordinal(),
+                        Math.min(100, slot.size)
+                );
+            }
+        }
 
-    private void addSlotColumn(int startIndex, int count, int x, int startY, CyberwareSlot type) {
-        for (int i = 0; i < count; i++) {
-            AdvancedRobosurgeonSlotItemHandler slot =
-                    new AdvancedRobosurgeonSlotItemHandler(
-                            blockEntity.inventory,
-                            startIndex + i,
-                            x + 1,
-                            startY - (i * 18) + 1,
-                            type
-                    );
+        addDataSlots(capacityData);
+    }
 
-            advancedRobosurgeonSlots.add(slot);
-            this.addSlot(slot);
+    public int getCapacity(CyberwareSlot slot) {
+        return Math.max(0, Math.min(100, capacityData.get(slot.ordinal())));
+    }
+
+    public CyberwareSlot getSelectedBodyPart() {
+        return selectedBodyPart;
+    }
+
+    public int getSelectedPage() {
+        return selectedPage;
+    }
+
+    public void selectBodyPart(CyberwareSlot slot, int page) {
+        selectedBodyPart = slot;
+
+        int pageCount = Math.max(
+                1,
+                (getCapacity(slot) + SLOTS_PER_PAGE - 1) / SLOTS_PER_PAGE
+        );
+
+        selectedPage = Math.max(0, Math.min(page, pageCount - 1));
+
+        updateSlotLayout();
+    }
+    private void updateSlotLayout() {
+        int firstSlot = selectedPage * SLOTS_PER_PAGE;
+
+        for (AdvancedRobosurgeonSlotItemHandler slot : advancedRobosurgeonSlots) {
+            CyberwareSlot type = slot.getSlotType();
+            int localIndex = AdvancedRobosurgeonSlotLayout.getLocalIndex(
+                    slot.getSlotIndex()
+            );
+
+            int pageIndex = localIndex % SLOTS_PER_PAGE;
+
+            boolean visible =
+                    type == selectedBodyPart
+                            && localIndex >= firstSlot
+                            && localIndex < firstSlot + SLOTS_PER_PAGE
+                            && localIndex < getCapacity(type);
+            slot.setActiveFlag(visible);
         }
     }
 
+    @Override
+    public boolean clickMenuButton(Player player, int buttonId) {
+        int slotOrdinal = buttonId / 10;
+        int page = buttonId % 10;
+
+        if (slotOrdinal < 0 || slotOrdinal >= CyberwareSlot.values().length) {
+            return false;
+        }
+
+        selectBodyPart(CyberwareSlot.values()[slotOrdinal], page);
+        return true;
+    }
+
+    private boolean isSlotInCurrentPage(int inventoryIndex) {
+        CyberwareSlot type =
+                AdvancedRobosurgeonSlotLayout.getSlotType(inventoryIndex);
+
+        if (type != selectedBodyPart) {
+            return false;
+        }
+
+        int localIndex =
+                AdvancedRobosurgeonSlotLayout.getLocalIndex(inventoryIndex);
+
+        int first = selectedPage * SLOTS_PER_PAGE;
+        int last = first + SLOTS_PER_PAGE;
+
+        return localIndex >= first
+                && localIndex < last
+                && localIndex < getCapacity(type);
+    }
+
     private void addAdvancedRobosurgeonSlots() {
-        addSlotColumn(0,  5, 151, 110, CyberwareSlot.BRAIN);
-        addSlotColumn(5,  5, 151, 110, CyberwareSlot.EYES);
-        addSlotColumn(10, 6, 151, 110, CyberwareSlot.HEART);
-        addSlotColumn(16, 6, 151, 110, CyberwareSlot.LUNGS);
-        addSlotColumn(22, 6, 151, 110, CyberwareSlot.ORGANS);
-        addSlotColumn(28, 6, 43,  110, CyberwareSlot.RARM);
-        addSlotColumn(34, 6, 115, 110, CyberwareSlot.LARM);
-        addSlotColumn(40, 5, 43,  110, CyberwareSlot.RLEG);
-        addSlotColumn(45, 5, 115, 110, CyberwareSlot.LLEG);
-        addSlotColumn(50, 5, 79,  110, CyberwareSlot.MUSCLE);
-        addSlotColumn(55, 5, 106, 110, CyberwareSlot.BONE);
-        addSlotColumn(60, 5, 52,  110, CyberwareSlot.SKIN);
+        for (CyberwareSlot type : CyberwareSlot.values()) {
+            for (int i = 0; i < 100; i++) {
+                int inventoryIndex =
+                        AdvancedRobosurgeonSlotLayout.toInventoryIndex(type, i);
+
+                int pageIndex = i % SLOTS_PER_PAGE;
+
+                int x = 42 + (pageIndex % 6) * 18;
+                int y = 34 + (pageIndex / 6) * 18;
+
+                AdvancedRobosurgeonSlotItemHandler slot =
+                        new AdvancedRobosurgeonSlotItemHandler(
+                                blockEntity.inventory,
+                                inventoryIndex,
+                                x,
+                                y,
+                                type
+                        );
+
+                advancedRobosurgeonSlots.add(slot);
+                addSlot(slot);
+            }
+        }
+
+        updateSlotLayout();
     }
 
     private void populateFromPlayer(Player player) {
@@ -163,10 +257,10 @@ public class AdvancedRobosurgeonMenu extends AbstractContainerMenu {
 
         for (CyberwareSlot slot : CyberwareSlot.values()) {
             InstalledCyberware[] installedData = data.getAll().get(slot);
-            int mappedSize = RobosurgeonSlotMap.mappedSize(slot);
+            int mappedSize = getCapacity(slot);
 
             for (int i = 0; i < mappedSize; i++) {
-                int invIndex = RobosurgeonSlotMap.toInventoryIndex(slot, i);
+                int invIndex = AdvancedRobosurgeonSlotLayout.toInventoryIndex(slot, i);
                 if (invIndex < 0 || invIndex >= blockEntity.inventory.getSlots()) continue;
 
                 if (isStaged(invIndex)) continue;
@@ -199,6 +293,9 @@ public class AdvancedRobosurgeonMenu extends AbstractContainerMenu {
 
         if (slot instanceof AdvancedRobosurgeonSlotItemHandler rsSlot) {
             int handlerIndex = rsSlot.getSlotIndex();
+            if (!isSlotInCurrentPage(handlerIndex)) {
+                return;
+            }
             ItemStack carried = getCarried();
 
             if (clickType == ClickType.THROW) {
@@ -291,7 +388,8 @@ public class AdvancedRobosurgeonMenu extends AbstractContainerMenu {
     private static final int VANILLA_FIRST_SLOT_INDEX = 0;
     private static final int TE_INVENTORY_FIRST_SLOT_INDEX = VANILLA_FIRST_SLOT_INDEX + VANILLA_SLOT_COUNT;
 
-    private static final int TE_INVENTORY_SLOT_COUNT = 65;
+    private static final int TE_INVENTORY_SLOT_COUNT =
+            AdvancedRobosurgeonSlotLayout.TOTAL_SLOTS;
 
     @Override
     public ItemStack quickMoveStack(Player player, int index) {
@@ -320,7 +418,7 @@ public class AdvancedRobosurgeonMenu extends AbstractContainerMenu {
                 for (AdvancedRobosurgeonSlotItemHandler targetSlot : advancedRobosurgeonSlots) {
                     int handlerIndex = targetSlot.getSlotIndex();
 
-                    if (!targetSlot.isActive()) continue;
+                    if (!isSlotInCurrentPage(handlerIndex)) continue;
 
                     CyberwareSlot targetType = targetSlot.getSlotType();
 
@@ -443,8 +541,8 @@ public class AdvancedRobosurgeonMenu extends AbstractContainerMenu {
 
         int count = 0;
 
-        for (int i = 0; i < RobosurgeonSlotMap.mappedSize(slotType); i++) {
-            int invIndex = RobosurgeonSlotMap.toInventoryIndex(slotType, i);
+        for (int i = 0; i < getCapacity(slotType); i++) {
+            int invIndex = AdvancedRobosurgeonSlotLayout.toInventoryIndex(slotType, i);
             if (invIndex < 0) continue;
 
             ItemStack inTe = blockEntity.inventory.getStackInSlot(invIndex);
@@ -465,16 +563,17 @@ public class AdvancedRobosurgeonMenu extends AbstractContainerMenu {
     private record SlotRef(CyberwareSlot slot, int idx) {}
 
     private SlotRef resolveSlotRef(int invIndex) {
-        for (CyberwareSlot slot : CyberwareSlot.values()) {
-            int mapped = RobosurgeonSlotMap.mappedSize(slot);
-            for (int i = 0; i < mapped; i++) {
-                int check = RobosurgeonSlotMap.toInventoryIndex(slot, i);
-                if (check == invIndex) {
-                    return new SlotRef(slot, i);
-                }
-            }
+        CyberwareSlot slot =
+                AdvancedRobosurgeonSlotLayout.getSlotType(invIndex);
+
+        int localIndex =
+                AdvancedRobosurgeonSlotLayout.getLocalIndex(invIndex);
+
+        if (slot == null || localIndex < 0 || localIndex >= getCapacity(slot)) {
+            return null;
         }
-        return null;
+
+        return new SlotRef(slot, localIndex);
     }
 
     private ItemStack getInstalledOrDefault(Player player, int invIndex) {
@@ -512,7 +611,7 @@ public class AdvancedRobosurgeonMenu extends AbstractContainerMenu {
     private boolean playerHasOnlyDefaultOrgans(PlayerCyberwareData data) {
         for (CyberwareSlot slot : CyberwareSlot.values()) {
             InstalledCyberware[] installed = data.getAll().get(slot);
-            int mappedSize = RobosurgeonSlotMap.mappedSize(slot);
+            int mappedSize = getCapacity(slot);
 
             for (int i = 0; i < mappedSize; i++) {
                 ItemStack def = DefaultOrgans.get(slot, i);
@@ -538,10 +637,10 @@ public class AdvancedRobosurgeonMenu extends AbstractContainerMenu {
 
     private boolean AdvancedRobosurgeonHasAnyNonDefaultStacks() {
         for (CyberwareSlot slot : CyberwareSlot.values()) {
-            int mappedSize = RobosurgeonSlotMap.mappedSize(slot);
+            int mappedSize = getCapacity(slot);
 
             for (int i = 0; i < mappedSize; i++) {
-                int invIndex = RobosurgeonSlotMap.toInventoryIndex(slot, i);
+                int invIndex = AdvancedRobosurgeonSlotLayout.toInventoryIndex(slot, i);
                 if (invIndex < 0) continue;
 
                 ItemStack inTe = blockEntity.inventory.getStackInSlot(invIndex);

@@ -6,8 +6,8 @@ import com.perigrine3.createcybernetics.common.energy.ConditionalBlockPower;
 import com.perigrine3.createcybernetics.common.energy.ExternalEnergyInputTracker;
 import com.perigrine3.createcybernetics.common.energy.SyncingEnergyStorage;
 import com.perigrine3.createcybernetics.common.surgery.DefaultOrgans;
-import com.perigrine3.createcybernetics.common.surgery.RobosurgeonSlotMap;
 import net.UnbridledAnger.CyberneticsSmasherStyle.screen.custom.surgery.advancedrobosurgeon.AdvancedRobosurgeonMenu;
+import net.UnbridledAnger.CyberneticsSmasherStyle.screen.custom.surgery.advancedrobosurgeon.AdvancedRobosurgeonSlotLayout;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
@@ -31,7 +31,8 @@ import net.neoforged.neoforge.items.ItemStackHandler;
 import org.jetbrains.annotations.Nullable;
 
 public class AdvancedRobosurgeonBlockEntity extends BlockEntity implements MenuProvider, ExternalEnergyInputTracker {
-    public final ItemStackHandler inventory = new ItemStackHandler(65) {
+    public final ItemStackHandler inventory =
+            new ItemStackHandler(AdvancedRobosurgeonSlotLayout.TOTAL_SLOTS) {
 
         @Override
         protected int getStackLimit(int slot, ItemStack stack) {
@@ -90,9 +91,14 @@ public class AdvancedRobosurgeonBlockEntity extends BlockEntity implements MenuP
 
     private boolean surgeryInProgress = false;
 
-    public final boolean[] installed = new boolean[65];
-    public final boolean[] staged = new boolean[65];
-    public final boolean[] markedForRemoval = new boolean[65];
+    public final boolean[] installed =
+            new boolean[AdvancedRobosurgeonSlotLayout.TOTAL_SLOTS];
+
+    public final boolean[] staged =
+            new boolean[AdvancedRobosurgeonSlotLayout.TOTAL_SLOTS];
+
+    public final boolean[] markedForRemoval =
+            new boolean[AdvancedRobosurgeonSlotLayout.TOTAL_SLOTS];
 
     public AdvancedRobosurgeonBlockEntity(BlockPos pos, BlockState blockState) {
         super(
@@ -394,13 +400,11 @@ public class AdvancedRobosurgeonBlockEntity extends BlockEntity implements MenuP
         int count = 0;
 
         for (CyberwareSlot slot : CyberwareSlot.values()) {
-            int mappedSize = RobosurgeonSlotMap.mappedSize(slot);
+            int mappedSize = slot.size;
 
             for (int slotIndex = 0; slotIndex < mappedSize; slotIndex++) {
-                int inventoryIndex = RobosurgeonSlotMap.toInventoryIndex(
-                        slot,
-                        slotIndex
-                );
+                int inventoryIndex =
+                        AdvancedRobosurgeonSlotLayout.toInventoryIndex(slot, slotIndex);
 
                 if (inventoryIndex < 0
                         || inventoryIndex >= inventory.getSlots()) {
@@ -455,19 +459,38 @@ public class AdvancedRobosurgeonBlockEntity extends BlockEntity implements MenuP
         return encoded;
     }
 
-    private static void decode(
-            byte[] encoded,
-            boolean[] target
-    ) {
-        int length = Math.min(
-                encoded.length,
-                target.length
-        );
 
-        for (int index = 0; index < length; index++) {
-            target[index] = encoded[index] != 0;
+    private static void decode(byte[] encoded, boolean[] target) {
+        java.util.Arrays.fill(target, false);
+
+        if (encoded.length == 65) {
+            int oldBase = 0;
+
+            for (CyberwareSlot slot : CyberwareSlot.values()) {
+                int count = AdvancedRobosurgeonSlotLayout.getLegacyCount(slot);
+
+                for (int i = 0; i < count; i++) {
+                    int newIndex =
+                            AdvancedRobosurgeonSlotLayout.toInventoryIndex(slot, i);
+
+                    if (oldBase + i < encoded.length && newIndex >= 0) {
+                        target[newIndex] = encoded[oldBase + i] != 0;
+                    }
+                }
+
+                oldBase += count;
+            }
+
+            return;
+        }
+
+        int length = Math.min(encoded.length, target.length);
+
+        for (int i = 0; i < length; i++) {
+            target[i] = encoded[i] != 0;
         }
     }
+
 
     @Override
     protected void saveAdditional(
@@ -510,10 +533,35 @@ public class AdvancedRobosurgeonBlockEntity extends BlockEntity implements MenuP
         super.loadAdditional(tag, registries);
 
         if (tag.contains("inventory")) {
-            inventory.deserializeNBT(
-                    registries,
-                    tag.getCompound("inventory")
-            );
+            CompoundTag inventoryTag = tag.getCompound("inventory");
+
+            int savedSize = inventoryTag.contains("Size")
+                    ? inventoryTag.getInt("Size")
+                    : 65;
+
+            if (savedSize == 65) {
+                ItemStackHandler oldInventory = new ItemStackHandler(65);
+                oldInventory.deserializeNBT(registries, inventoryTag);
+
+                for (CyberwareSlot slot : CyberwareSlot.values()) {
+                    int count = AdvancedRobosurgeonSlotLayout.getLegacyCount(slot);
+
+                    for (int i = 0; i < count; i++) {
+                        int oldIndex =
+                                AdvancedRobosurgeonSlotLayout.getLegacyIndex(slot, i);
+
+                        int newIndex =
+                                AdvancedRobosurgeonSlotLayout.toInventoryIndex(slot, i);
+
+                        inventory.setStackInSlot(
+                                newIndex,
+                                oldInventory.getStackInSlot(oldIndex).copy()
+                        );
+                    }
+                }
+            } else {
+                inventory.deserializeNBT(registries, inventoryTag);
+            }
         }
 
         if (tag.contains("Installed")) {

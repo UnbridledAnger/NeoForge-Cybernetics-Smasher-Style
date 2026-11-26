@@ -4,7 +4,9 @@
   "package": "net.UnbridledAnger.CyberneticsSmasherStyle.mixin",
   "compatibilityLevel": "JAVA_21",
   "mixins": [
-    "CyberwareSlotAccessor"
+    "CyberwareSlotAccessor",
+    "SurgeryChamberBlockTopMixin",
+    "SurgeryChamberBlockBottomMixin"
   ],
   "injectors": {
     "defaultRequire": 1

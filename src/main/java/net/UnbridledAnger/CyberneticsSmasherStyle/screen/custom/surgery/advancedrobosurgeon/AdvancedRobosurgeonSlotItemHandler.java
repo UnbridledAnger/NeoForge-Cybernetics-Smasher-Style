@@ -28,16 +28,6 @@ public class AdvancedRobosurgeonSlotItemHandler extends SlotItemHandler {
         return slotType;
     }
 
-    @Override
-    public void set(ItemStack stack) {
-        super.set(stack);
-
-        if (!stack.isEmpty()) {
-            if (container instanceof ItemStackHandler handler) {
-
-            }
-        }
-    }
 
     public void setActiveFlag(boolean active) {
         this.active = active;
@@ -45,9 +35,25 @@ public class AdvancedRobosurgeonSlotItemHandler extends SlotItemHandler {
 
     @Override
     public boolean mayPlace(ItemStack stack) {
+        if (!active || slotType == null || stack.isEmpty()) {
+            return false;
+        }
 
-        CyberwareSlot slotType = this.slotType;
-        if (slotType == null) return false;
+        int inventoryIndex = getSlotIndex();
+
+        CyberwareSlot mappedSlot =
+                AdvancedRobosurgeonSlotLayout.getSlotType(inventoryIndex);
+
+        if (mappedSlot != slotType) {
+            return false;
+        }
+
+        int localIndex =
+                AdvancedRobosurgeonSlotLayout.getLocalIndex(inventoryIndex);
+
+        if (localIndex < 0 || localIndex >= slotType.size) {
+            return false;
+        }
 
         if (DefaultOrgans.isOrganForSlot(stack, slotType)) {
             return true;
@@ -62,13 +68,19 @@ public class AdvancedRobosurgeonSlotItemHandler extends SlotItemHandler {
 
     @Override
     public boolean mayPickup(Player player) {
-        return true;
+        return active;
     }
 
 
     @Override
     public boolean isActive() {
-        return active;
+        if (!active || slotType == null) {
+            return false;
+        }
+
+        int localIndex = AdvancedRobosurgeonSlotLayout.getLocalIndex(getSlotIndex());
+
+        return localIndex >= 0 && localIndex < slotType.size;
     }
 
     @Override

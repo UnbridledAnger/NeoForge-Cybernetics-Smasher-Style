@@ -1040,6 +1040,7 @@ public class AdvancedRobosurgeonScreen extends AbstractContainerScreen<AdvancedR
         nextPageButton.active = menu.getSelectedPage() < pageCount - 1;
 
         renderSurgeryWarning(gui, mouseX, mouseY);
+        this.renderTooltip(gui, mouseX, mouseY);
     }
 
     private boolean hasInstalledCyberware(Item item, CyberwareSlot... slots) {
@@ -1362,12 +1363,26 @@ public class AdvancedRobosurgeonScreen extends AbstractContainerScreen<AdvancedR
 
         }
 
-        Slot hovered = getVisibleHoveredSlot(mouseX, mouseY);
+        Slot hovered = this.getSlotUnderMouse();
 
-        if (hovered != null && hovered.hasItem() && isMouseOverSlot(hovered, mouseX, mouseY)) {
+        if (hovered != null && !isSlotVisible(hovered)) {
+            hovered = null;
+        }
+
+        if (hovered != null
+                && hovered.hasItem()
+                && isMouseOverSlot(hovered, mouseX, mouseY)) {
+
             ItemStack stack = hovered.getItem();
             List<Component> tooltip = getTooltipFromContainerItem(stack);
-            guiGraphics.renderTooltip(this.font, tooltip, stack.getTooltipImage(), mouseX, mouseY);
+
+            guiGraphics.renderTooltip(
+                    this.font,
+                    tooltip,
+                    stack.getTooltipImage(),
+                    mouseX,
+                    mouseY
+            );
             return;
         }
 

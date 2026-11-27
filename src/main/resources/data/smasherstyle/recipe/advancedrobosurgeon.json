@@ -1,0 +1,31 @@
+
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "TCT",
+    "RBR",
+    "TNT"
+  ],
+  "key": {
+    "T": {
+      "item": "createcybernetics:titaniumsheet"
+    },
+    "C": {
+      "item": "createcybernetics:brainupgrades_cyberbrain"
+    },
+    "R": {
+      "item": "createcybernetics:armupgrades_ripperclaw"
+    },
+    "B": {
+      "item": "createcybernetics:robosurgeon"
+    },
+    "N": {
+      "item": "minecraft:netherite_ingot"
+    }
+  },
+  "result": {
+    "id": "smasherstyle:advancedrobosurgeon",
+    "count": 1
+  }
+}

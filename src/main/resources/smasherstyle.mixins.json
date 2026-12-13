@@ -6,7 +6,10 @@
   "mixins": [
     "CyberwareSlotAccessor",
     "SurgeryChamberBlockTopMixin",
-    "SurgeryChamberBlockBottomMixin"
+    "SurgeryChamberBlockBottomMixin",
+    "DataIntegrityHandlerMixin",
+    "PlayerCyberwareDataMixin",
+    "CyberpsychosisSeverityMixin"
   ],
   "injectors": {
     "defaultRequire": 1

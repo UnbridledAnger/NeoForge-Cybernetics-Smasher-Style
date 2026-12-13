@@ -2,6 +2,7 @@ package net.UnbridledAnger.CyberneticsSmasherStyle.screen;
 
 import net.UnbridledAnger.CyberneticsSmasherStyle.SmasherStyle;
 import net.UnbridledAnger.CyberneticsSmasherStyle.screen.custom.surgery.advancedrobosurgeon.AdvancedRobosurgeonMenu;
+import net.UnbridledAnger.CyberneticsSmasherStyle.screen.custom.mentalcomputationaloffloader.MentalComputationalOffloaderMenu;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.MenuType;
@@ -17,6 +18,9 @@ public class ModMenuTypes {
 
     public static final DeferredHolder<MenuType<?>, MenuType<AdvancedRobosurgeonMenu>> ADVANCED_ROBOSURGEON_MENU =
             registerMenuType("advanced_robosurgeon_menu", AdvancedRobosurgeonMenu::new);
+
+    public static final DeferredHolder<MenuType<?>, MenuType<MentalComputationalOffloaderMenu>> MENTAL_COMPUTATIONAL_OFFLOADER_MENU =
+            registerMenuType("mental_computational_offloader_menu", MentalComputationalOffloaderMenu::new);
 
     private static <T extends AbstractContainerMenu> DeferredHolder<MenuType<?>, MenuType<T>> registerMenuType(String name, IContainerFactory<T> factory) {
         return MENUS.register(name, () -> IMenuTypeExtension.create(factory));

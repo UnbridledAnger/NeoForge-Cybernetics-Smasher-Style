@@ -1,5 +1,12 @@
 {
   "item.smasherstyle.netherite_leg": "Netherite Leg",
   "block.smasherstyle.advancedrobosurgeon": "Advanced Robosurgeon",
-  "gui.advancedrobosurgeon.title": "Advanced Robosurgeon"
+  "gui.advancedrobosurgeon.title": "Advanced Robosurgeon",
+  "item.smasherstyle.mental_computational_offloader": "Mental Computational Offloader",
+  "key.smasherstyle.mental_computational_offloader": "Open Mental Computational Offloader",
+  "gui.smasherstyle.mental_computational_offloader.title": "Mental Computational Offloader",
+  "gui.smasherstyle.mental_computational_offloader.energy_slot": "Energy Storage",
+  "tooltip.smasherstyle.mental_computational_offloader.description": "An advanced computation implant meant to keep data-integrity degradation to a minimum and decrease CPU usage by other implants. In exchange, it requires an independent power source from the rest of the body.",
+  "tooltip.smasherstyle.mental_computational_offloader.integrity": "Maximum Data Integrity bonus: +%s",
+  "tooltip.smasherstyle.mental_computational_offloader.energy": "Independent energy use: %s FE/t"
 }

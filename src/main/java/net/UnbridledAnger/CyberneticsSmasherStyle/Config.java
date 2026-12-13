@@ -60,6 +60,15 @@ public class Config {
                 .defineInRange("skinCapacity", 10, 5, 100);
 
         BUILDER.pop();
+
+        BUILDER.push("mental_computational_offloader");
+        MCO_DATA_INTEGRITY_BONUS = BUILDER
+                .comment("Additional maximum Data Integrity while the Mental Computational Offloader is powered.")
+                .defineInRange("dataIntegrityBonus", 500, 0, 100000);
+        MCO_ENERGY_PER_TICK = BUILDER
+                .comment("Energy extracted per tick from the energy container installed in the Mental Computational Offloader.")
+                .defineInRange("energyPerTick", 100, 1, 1000000);
+        BUILDER.pop();
     }
 
     public static final ModConfigSpec.IntValue BRAIN_CAPACITY;
@@ -74,6 +83,9 @@ public class Config {
     public static final ModConfigSpec.IntValue MUSCLE_CAPACITY;
     public static final ModConfigSpec.IntValue BONE_CAPACITY;
     public static final ModConfigSpec.IntValue SKIN_CAPACITY;
+
+    public static final ModConfigSpec.IntValue MCO_DATA_INTEGRITY_BONUS;
+    public static final ModConfigSpec.IntValue MCO_ENERGY_PER_TICK;
 
     public static final ModConfigSpec SERVER_SPEC = BUILDER.build();
 

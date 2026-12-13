@@ -12,6 +12,11 @@ public class ModItems {
     public static final DeferredItem<Item> netherite_leg=ITEMS.register("netherite_leg",
             ()->new Item(new Item.Properties()));
 
+    public static final DeferredItem<Item> MENTAL_COMPUTATIONAL_OFFLOADER = ITEMS.register(
+            "mental_computational_offloader",
+            () -> new MentalComputationalOffloaderItem(new Item.Properties().stacksTo(1))
+    );
+
     public static void register(IEventBus eventBus){
         ITEMS.register(eventBus);
     }

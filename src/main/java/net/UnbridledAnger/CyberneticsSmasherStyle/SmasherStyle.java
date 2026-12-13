@@ -60,6 +60,7 @@ public class SmasherStyle {
     private void addCreative(BuildCreativeModeTabContentsEvent event) {
         if (event.getTabKey() == CreativeModeTabs.INGREDIENTS) {
             event.accept(ModItems.netherite_leg);
+            event.accept(ModItems.MENTAL_COMPUTATIONAL_OFFLOADER);
             event.accept(ModBlocks.ADVANCEDROBOSURGEON);
         }
     }
